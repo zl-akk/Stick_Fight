@@ -1,0 +1,21 @@
+{
+  "name": "stick-fight",
+  "version": "1.0.0",
+  "description": "Online multiplayer platform fighting game",
+  "scripts": {
+    "build": "npm run build:server && npm run build:client",
+    "build:server": "esbuild src/server/index.ts --bundle --platform=node --outfile=dist/server.js --external:ws",
+    "build:client": "esbuild src/client/main.ts --bundle --outfile=dist/client.js && cp src/client/index.html dist/index.html",
+    "dev": "npm run build && node dist/server.js",
+    "watch": "concurrently \"esbuild src/server/index.ts --bundle --platform=node --outfile=dist/server.js --external:ws --watch\" \"esbuild src/client/main.ts --bundle --outfile=dist/client.js --watch\""
+  },
+  "dependencies": {
+    "ws": "^8.16.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.3.3",
+    "esbuild": "^0.19.11",
+    "@types/ws": "^8.5.10",
+    "concurrently": "^8.2.2"
+  }
+}
