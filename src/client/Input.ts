@@ -74,7 +74,14 @@ export class Input {
   }
 
   private setupKeyboard(): void {
+    const gameKeys = new Set([
+      'KeyA', 'KeyD', 'KeyW', 'KeyJ', 'KeyK', 'KeyL',
+      'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown',
+      'Space', 'ShiftLeft', 'ShiftRight',
+    ]);
+
     window.addEventListener('keydown', (e) => {
+      if (!gameKeys.has(e.code)) return;
       if (!this.keys.has(e.code)) {
         this.justPressed.add(e.code);
       }
@@ -83,6 +90,7 @@ export class Input {
     });
 
     window.addEventListener('keyup', (e) => {
+      if (!gameKeys.has(e.code)) return;
       this.keys.delete(e.code);
       e.preventDefault();
     });
