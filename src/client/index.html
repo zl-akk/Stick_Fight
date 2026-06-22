@@ -144,6 +144,37 @@
       text-align: center;
       margin-top: 20px;
     }
+    #character-select {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin: 15px 0;
+      max-width: 360px;
+    }
+    .char-btn {
+      width: 60px;
+      height: 70px;
+      padding: 6px 4px;
+      font-size: 11px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      background: #2a2a4a;
+      border: 2px solid #444;
+      border-radius: 8px;
+      color: #ccc;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .char-btn.selected {
+      border-color: #ffaa00;
+      background: #3a3a5a;
+      color: #fff;
+    }
+    .char-btn .char-icon { font-size: 20px; }
   </style>
 </head>
 <body>
@@ -171,7 +202,15 @@
       <h2>ROOM</h2>
       <div id="room-code">----</div>
       <ul id="player-list"></ul>
+      <p style="color:#aaa; font-size:12px; margin-top:10px;">选择角色：</p>
+      <div id="character-select">
+        <button class="char-btn selected" data-char="swordsman"><span class="char-icon">⚔️</span>剑客</button>
+        <button class="char-btn" data-char="assassin"><span class="char-icon">🗡️</span>刺客</button>
+        <button class="char-btn" data-char="mage"><span class="char-icon">🔮</span>法师</button>
+        <button class="char-btn" data-char="archer"><span class="char-icon">🏹</span>弓箭手</button>
+      </div>
       <button id="btn-start" class="green" style="display:none;">Start Game</button>
+      <button id="btn-add-bot" class="secondary" style="display:none;">Add Bot</button>
       <p style="color:#888; margin-top:10px; font-size:14px;">Waiting for players... (2-4)</p>
     </div>
   </div>

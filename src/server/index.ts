@@ -1,13 +1,21 @@
+/**
+ * @fileoverview 服务端入口，创建 HTTP 静态文件服务器和 WebSocket 游戏服务。
+ */
+
 import { WebSocketServer, WebSocket } from 'ws';
 import * as http from 'http';
 import * as fs from 'fs';
 import * as path from 'path';
 import { Room } from './Room';
-import { MessageType } from '../shared/types';
+import { MessageType, CharacterType } from '../shared/types';
 
 const PORT = 3000;
 const rooms = new Map<string, Room>();
 
+/**
+ * 生成唯一的 4 位房间码（大写字母 + 数字，排除易混淆字符）。
+ * @returns 4 位房间码字符串。
+ */
 function generateRoomCode(): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let code = '';
@@ -17,6 +25,10 @@ function generateRoomCode(): string {
   return code;
 }
 
+/**
+ * 生成随机玩家 ID。
+ * @returns 8 位随机字符串。
+ */
 function generatePlayerId(): string {
   return Math.random().toString(36).substring(2, 10);
 }
@@ -50,6 +62,8 @@ const server = http.createServer((req, res) => {
 });
 
 const wss = new WebSocketServer({ server });
+
+const VALID_CHARACTERS = new Set(Object.values(CharacterType));
 
 wss.on('connection', (ws: WebSocket) => {
   const playerId = generatePlayerId();
@@ -105,9 +119,26 @@ wss.on('connection', (ws: WebSocket) => {
         break;
       }
 
+      case MessageType.SELECT_CHARACTER: {
+        if (currentRoom && msg.payload.characterType &&
+          VALID_CHARACTERS.has(msg.payload.characterType)) {
+          currentRoom.handleSelectCharacter(playerId, msg.payload.characterType);
+        }
+        break;
+      }
+
       case MessageType.START_GAME: {
         if (currentRoom && playerId === currentRoom.hostId) {
           currentRoom.startGame();
+        }
+        break;
+      }
+
+      case MessageType.ADD_BOT: {
+        if (currentRoom && playerId === currentRoom.hostId) {
+          if (!currentRoom.addBot()) {
+            ws.send(JSON.stringify({ type: MessageType.ERROR, payload: { message: 'Cannot add bot (room full or started)' } }));
+          }
         }
         break;
       }

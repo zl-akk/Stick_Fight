@@ -1,0 +1,60 @@
+{
+  "name": "全栈开发环境 Node+Go+Python+Cocos+TS+Canvas",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:22",
+  "features": {
+    "ghcr.io/devcontainers/features/git:1": {},
+    "ghcr.io/devcontainers/features/node:1": { "version": "22" },
+    // Go 语言环境（自动安装 Go 编译器）
+    "ghcr.io/devcontainers/features/go:1": {
+      "version": "1.23"
+    },
+    // Python 环境（可按需调整版本）
+    "ghcr.io/devcontainers/features/python:1": {
+      "version": "3.12"
+    }
+  },
+
+
+  
+  "postCreateCommand": "sudo apt update && sudo apt install -y libcairo2-dev libjpeg-turbo8-dev libpango1.0-dev libgif-dev librsvg2-dev build-essential openjdk-17-jdk git zip unzip wget && sudo npm uninstall -g @anthropic-ai/claude-code; sudo npm install -g @anthropic-ai/claude-code yarn pnpm typescript canvas --registry=https://registry.npmjs.org/ && python -m pip install --upgrade pip && wget https://github.com/cocos/cocos-engine/releases/download/cocos-command-line/cocos-cli-linux.zip -O /tmp/cocos-cli.zip && unzip -o /tmp/cocos-cli.zip -d /usr/local/bin && chmod +x /usr/local/bin/cocos && rm -rf /tmp/cocos-cli.zip",
+  "containerEnv": {
+    //"ANTHROPIC_API_KEY": "${localEnv:ANTHROPIC_API_KEY}",
+    "ANTHROPIC_AUTH_TOKEN": "${localEnv:ANTHROPIC_AUTH_TOKEN}",
+    "ANTHROPIC_BASE_URL": "http://host.docker.internal:3000",
+     // 固定可用模型
+  " ANTHROPIC_OPUS_MODEL": "claude-opus-4-6",
+  " ANTHROPIC_SONNET_MODEL": "claude-sonnet-4-6",
+  // 可设默认主模型（比如默认sonnet）
+  "ANTHROPIC_DEFAULT_MODEL": "claude-sonnet-4-6"
+  },
+  // 前后端、数据库、缓存端口转发
+  // 前端：3000/5173（Vite 默认），后端：8080，数据库：3306，缓存：6379
+  "forwardPorts": [3000, 5173, 8080, 3306, 6379],
+  "remoteUser": "node",
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind,consistency=cached",
+  "workspaceFolder": "/workspace",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        // Go 后端必备插件
+        "golang.go",
+        // Python 必备插件
+        "ms-python.python",
+        "ms-python.vscode-pylance",
+        // TS / JS / 前端通用
+        "vscode.typescript-language-features",
+        "esbenp.prettier-vscode",
+        "dbaeumer.vscode-eslint",
+        "vue.volar",
+        // Canvas / 图形辅助
+        "evanw.glsl-preview",
+        "shd101wyy.markdown-preview-enhanced",
+        // Cocos Creator 官方插件
+        "cocos-creator.cocos-debug",
+        "cocos-creator.cocos-snippets",
+        //接口测试
+        "humao.rest-client"
+      ]
+    }
+  }
+}

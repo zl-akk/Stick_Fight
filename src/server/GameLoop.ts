@@ -1,12 +1,24 @@
+/**
+ * @fileoverview 服务端权威游戏循环，以 60 tick/s 运行物理模拟并广播状态。
+ */
+
 import { Player } from './Player';
-import { GameState, Platform, PlayerAction } from '../shared/types';
-import { applyInput, checkAttackHit, applyDamage, isOutOfBounds, updatePlatforms } from '../shared/physics';
+import { GameState, Platform, PlayerAction, Projectile } from '../shared/types';
+import {
+  applyInput, checkMeleeHit, applyMeleeDamage, isOutOfBounds,
+  updatePlatforms, shouldFireProjectile, createProjectile,
+  updateProjectiles, applyProjectileDamage,
+} from '../shared/physics';
+import { generateBotInput } from './BotAI';
 import { MAPS } from '../shared/maps';
 import * as C from '../shared/constants';
 
+/** 服务端权威游戏循环，负责物理模拟、攻击判定和回合管理。 */
 export class GameLoop {
   private players: Player[];
   private platforms: Platform[];
+  private projectiles: Projectile[] = [];
+  private nextProjectileId: number = 0;
   private mapIndex: number;
   private round: number = 1;
   private roundState: 'countdown' | 'playing' | 'roundEnd' | 'gameEnd' = 'countdown';
@@ -16,6 +28,10 @@ export class GameLoop {
   private interval: ReturnType<typeof setInterval> | null = null;
   private onStateUpdate: (state: GameState) => void;
 
+  /**
+   * @param players 参与游戏的玩家列表。
+   * @param onStateUpdate 每帧状态更新回调，用于广播给客户端。
+   */
   constructor(players: Player[], onStateUpdate: (state: GameState) => void) {
     this.players = players;
     this.mapIndex = Math.floor(Math.random() * MAPS.length);
@@ -24,10 +40,12 @@ export class GameLoop {
     this.resetRound();
   }
 
+  /** 启动游戏循环定时器。 */
   start(): void {
     this.interval = setInterval(() => this.update(), C.TICK_MS);
   }
 
+  /** 停止游戏循环定时器。 */
   stop(): void {
     if (this.interval) {
       clearInterval(this.interval);
@@ -35,6 +53,10 @@ export class GameLoop {
     }
   }
 
+  /**
+   * 将玩家标记为死亡（用于玩家中途离开）。
+   * @param id 离开的玩家 ID。
+   */
   removePlayer(id: string): void {
     const idx = this.players.findIndex(p => p.id === id);
     if (idx !== -1) {
@@ -43,9 +65,11 @@ export class GameLoop {
     }
   }
 
+  /** 重置当前回合，将所有玩家放置到出生点。 */
   private resetRound(): void {
     const map = MAPS[this.mapIndex];
     this.platforms = JSON.parse(JSON.stringify(map.platforms));
+    this.projectiles = [];
     for (let i = 0; i < this.players.length; i++) {
       const spawn = map.spawnPoints[i % map.spawnPoints.length];
       this.players[i].reset(spawn.x, spawn.y);
@@ -54,6 +78,7 @@ export class GameLoop {
     this.countdown = C.COUNTDOWN_SECONDS * C.TICK_RATE;
   }
 
+  /** 每 tick 执行一次，驱动游戏逻辑。 */
   private update(): void {
     this.tick++;
 
@@ -88,36 +113,67 @@ export class GameLoop {
 
     updatePlatforms(this.platforms, this.tick);
 
+    // Generate bot inputs
+    const playerStatesForAI = this.players.map(p => p.state);
+    for (const player of this.players) {
+      if (player.isBot && player.state.alive) {
+        generateBotInput(player, playerStatesForAI, this.platforms);
+      }
+    }
+
     for (const player of this.players) {
       if (!player.state.alive) continue;
       applyInput(player.state, player.input, this.platforms);
 
+      // Check if player should fire a projectile this frame
+      if (shouldFireProjectile(player.state)) {
+        this.projectiles.push(createProjectile(player.state, this.nextProjectileId++));
+      }
+
       // Reset one-shot inputs
       player.input.jump = false;
-      player.input.punch = false;
-      player.input.kick = false;
-      player.input.slam = false;
-      player.input.dash = false;
+      player.input.melee = false;
+      player.input.ranged = false;
+      player.input.dodge = false;
     }
 
-    // Check attacks
+    // Check melee attacks
     for (const attacker of this.players) {
       if (!attacker.state.alive) continue;
       for (const target of this.players) {
         if (attacker === target || !target.state.alive) continue;
-        if (checkAttackHit(attacker.state, target.state)) {
-          applyDamage(attacker.state, target.state);
+        if (checkMeleeHit(attacker.state, target.state)) {
+          applyMeleeDamage(attacker.state, target.state);
         }
       }
     }
 
-    // Check out of bounds
+    // Update projectiles and check hits
+    const playerStates = this.players.map(p => p.state);
+    const { hits, expired } = updateProjectiles(this.projectiles, playerStates);
+
+    for (const { projectile, target } of hits) {
+      applyProjectileDamage(projectile, target);
+    }
+
+    this.projectiles = this.projectiles.filter(p => !expired.includes(p.id));
+
+    // Check boundaries
     const map = MAPS[this.mapIndex];
     for (const player of this.players) {
       if (!player.state.alive) continue;
-      if (isOutOfBounds(player.state, map.deathBoundary)) {
-        player.state.alive = false;
-        player.state.action = PlayerAction.DEAD;
+      const boundary = map.deathBoundary;
+      // Bottom: wrap to top
+      if (player.state.y > boundary.bottom) {
+        player.state.y = boundary.top;
+      }
+      // Left/right: clamp as solid walls
+      if (player.state.x < boundary.left) {
+        player.state.x = boundary.left;
+        player.state.vx = 0;
+      } else if (player.state.x > boundary.right) {
+        player.state.x = boundary.right;
+        player.state.vx = 0;
       }
     }
 
@@ -134,6 +190,7 @@ export class GameLoop {
     this.broadcastState();
   }
 
+  /** 构造并广播当前帧的完整游戏状态。 */
   private broadcastState(): void {
     const winner = this.roundState === 'gameEnd'
       ? this.players.reduce((a, b) => a.state.score > b.state.score ? a : b).name
@@ -142,6 +199,7 @@ export class GameLoop {
     const state: GameState = {
       players: this.players.map(p => ({ ...p.state })),
       platforms: this.platforms,
+      projectiles: this.projectiles.map(p => ({ ...p })),
       mapName: MAPS[this.mapIndex].name,
       round: this.round,
       maxRounds: C.MAX_ROUNDS,

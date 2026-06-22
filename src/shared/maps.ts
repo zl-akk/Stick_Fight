@@ -1,6 +1,11 @@
+/**
+ * @fileoverview 游戏地图定义，包含 3 张地图的平台布局、出生点和死亡边界。
+ */
+
 import { GameMap } from './types';
 import { CANVAS_WIDTH, CANVAS_HEIGHT } from './constants';
 
+/** 所有可用的游戏地图，每局轮换使用。 */
 export const MAPS: GameMap[] = [
   {
     name: 'Classic Arena',
